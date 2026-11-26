@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Apies } from "@/app/shared/hooks/Apies";
 import type {
@@ -17,11 +17,9 @@ vi.mock("@/app/shared/hooks/Apies", () => ({
 		fetchMembership: vi.fn(),
 		getParticipantSeasonScore: vi.fn(),
 		getLeaderboard: vi.fn(),
+		leaveProgram: vi.fn(),
+		joinProgram: vi.fn(),
 	},
-}));
-
-vi.mock("@/app/view/member/components/MembershipView", () => ({
-	MembershipView: () => <div>Participation controls</div>,
 }));
 
 const participantName = "Ada Lovelace";
@@ -106,6 +104,7 @@ const leaderboard: LeaderboardEntry[] = [
 
 describe("HackerOverview", () => {
 	beforeEach(() => {
+		vi.resetAllMocks();
 		vi.mocked(Apies.fetchEvents).mockResolvedValue([
 			upcomingEvent,
 			...archivedEvents,
@@ -113,6 +112,78 @@ describe("HackerOverview", () => {
 		vi.mocked(Apies.fetchMembership).mockResolvedValue(participant);
 		vi.mocked(Apies.getParticipantSeasonScore).mockResolvedValue(score);
 		vi.mocked(Apies.getLeaderboard).mockResolvedValue(leaderboard);
+	});
+
+	it("settles membership requests and does not refetch on unrelated renders", async () => {
+		vi.mocked(Apies.fetchMembership)
+			.mockRejectedValue(new Error("Unexpected additional membership request"))
+			.mockResolvedValueOnce(participant)
+			.mockResolvedValueOnce(participant);
+		const { rerender } = await act(async () =>
+			render(<HackerOverview info={me} />),
+		);
+
+		expect(
+			screen.getByRole("button", { name: "Leave program" }),
+		).toBeInTheDocument();
+		expect(Apies.fetchMembership).toHaveBeenCalledTimes(2);
+
+		await act(async () => {
+			rerender(<HackerOverview info={me} />);
+		});
+		expect(Apies.fetchMembership).toHaveBeenCalledTimes(2);
+	});
+
+	it("updates membership after leaving and rejoining without continued fetching", async () => {
+		vi.mocked(Apies.leaveProgram).mockResolvedValue();
+		vi.mocked(Apies.joinProgram).mockResolvedValue(true);
+		const { rerender } = await act(async () =>
+			render(<HackerOverview info={me} />),
+		);
+
+		vi.mocked(Apies.fetchMembership).mockResolvedValue({
+			...participant,
+			active: false,
+			status: "LEFT",
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Leave program" }));
+		expect(Apies.leaveProgram).not.toHaveBeenCalled();
+		await act(async () => {
+			fireEvent.click(
+				within(screen.getByRole("dialog")).getByRole("button", {
+					name: "Leave program",
+				}),
+			);
+		});
+		expect(
+			screen.getByRole("button", { name: "Rejoin program" }),
+		).toBeInTheDocument();
+		expect(Apies.leaveProgram).toHaveBeenCalledOnce();
+		expect(
+			screen.queryByRole("img", { name: "9 points" }),
+		).not.toBeInTheDocument();
+		const requestsAfterLeaving =
+			vi.mocked(Apies.fetchMembership).mock.calls.length;
+		await act(async () => {
+			rerender(<HackerOverview info={me} />);
+		});
+		expect(Apies.fetchMembership).toHaveBeenCalledTimes(requestsAfterLeaving);
+
+		vi.mocked(Apies.fetchMembership).mockResolvedValue(participant);
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Rejoin program" }));
+		});
+		expect(
+			screen.getByRole("button", { name: "Leave program" }),
+		).toBeInTheDocument();
+		expect(Apies.joinProgram).toHaveBeenCalledOnce();
+		expect(screen.getByRole("img", { name: "9 points" })).toBeInTheDocument();
+		const requestsAfterRejoining =
+			vi.mocked(Apies.fetchMembership).mock.calls.length;
+		await act(async () => {
+			rerender(<HackerOverview info={me} />);
+		});
+		expect(Apies.fetchMembership).toHaveBeenCalledTimes(requestsAfterRejoining);
 	});
 
 	it("includes the viewer signup status in the Hacker event link's accessible name", async () => {

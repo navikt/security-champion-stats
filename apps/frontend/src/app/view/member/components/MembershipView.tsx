@@ -44,7 +44,9 @@ export function MembershipView({
 			if (!result) throw new Error("Failed to fetch membership");
 			const updatedMe = { ...me, isParticipant: true, isActive: result.active };
 			setMe(updatedMe);
-			onMembershipChanged?.(updatedMe);
+			if (!me.isParticipant || me.isActive !== result.active) {
+				onMembershipChanged?.(updatedMe);
+			}
 			if (notify) notifyMembershipChanged(updatedMe);
 			setParticipant(result);
 			setFetchFailed(false);

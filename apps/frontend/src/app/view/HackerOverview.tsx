@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Apies } from "@/app/shared/hooks/Apies";
 import { getPastEvents, getUpcomingEvents } from "@/app/utils/eventUtils";
 import type {
@@ -487,6 +487,15 @@ export function HackerOverview({ info }: { info: Me }) {
 	const isActive = me.isParticipant && me.isActive;
 	const showPersonal = isActive;
 	const showLeaderboard = me.isAdmin || isActive;
+	const onMembershipChanged = useCallback((updated: Me) => {
+		setMe(updated);
+		if (!updated.isActive)
+			setParticipant((currentParticipant) =>
+				currentParticipant
+					? { ...currentParticipant, active: false, status: "LEFT" }
+					: null,
+			);
+	}, []);
 
 	useEffect(() => {
 		let current = true;
@@ -612,19 +621,7 @@ export function HackerOverview({ info }: { info: Me }) {
 						<div className="hackerMembership">
 							<MembershipView
 								me={me}
-								onMembershipChanged={(updated) => {
-									setMe(updated);
-									if (!updated.isActive)
-										setParticipant((currentParticipant) =>
-											currentParticipant
-												? {
-														...currentParticipant,
-														active: false,
-														status: "LEFT",
-													}
-												: null,
-										);
-								}}
+								onMembershipChanged={onMembershipChanged}
 							/>
 						</div>
 					</div>

@@ -25,7 +25,7 @@ jobs:
         with:
           version: '12'
           package_json_file: apps/frontend/package.json
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           registry-url: 'https://npm.pkg.github.com/'
@@ -34,7 +34,7 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.READER_TOKEN }}
       - run: pnpm run test
       - run: pnpm run build
-      - uses: nais/docker-build-push@588f76a6f45aeb1e75d5e8417ec6ef6d79b2b39f # v0
+      - uses: nais/docker-build-push@3e42fae6ac1ea2bd479af6e343f711cc0a47f6ef # v1.0.1
         id: docker-push
         with:
           team: appsec
